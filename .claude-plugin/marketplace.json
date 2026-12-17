@@ -1,0 +1,5 @@
+{
+  "name": "limedot",
+  "owner": { "name": "LIMEDOT", "url": "https://limedot.io" },
+  "plugins": [{ "name": "dockbar-usage", "source": "./dockbar-usage" }]
+}

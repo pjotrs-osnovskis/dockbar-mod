@@ -1,0 +1,9 @@
+{
+  "name": "dockbar-usage",
+  "version": "0.1.1",
+  "description": "Feeds DockBar's AI usage widget from every Claude Code session, the desktop app included. Writes a few numbers to DockBar's folder on this Mac; sends nothing.",
+  "author": { "name": "LIMEDOT", "url": "https://limedot.io" },
+  "homepage": "https://limedot.io/dockbar/",
+  "repository": "https://github.com/pjotrs-osnovskis/dockbar-mod",
+  "license": "MIT"
+}
