@@ -10,7 +10,7 @@ const LIMITS = [
   { kind: 'spend_limit', percentUsed: 50 },
 ]
 
-type World = { helper?: boolean; folder?: 'dir' | 'file' | 'link' | 'none'; existing?: string; failWrite?: boolean; env?: Record<string, string> }
+type World = { helper?: boolean; marker?: boolean; off?: boolean; folder?: 'dir' | 'file' | 'link' | 'none'; existing?: string; failWrite?: boolean; env?: Record<string, string> }
 
 function world(on: any, w: World = {}) {
   const writes: { path: string; text: string }[] = []
@@ -27,6 +27,8 @@ function world(on: any, w: World = {}) {
       return { value: { kind: folder === 'link' ? 'other' : folder, size: 0, mtimeMs: 0, isLink: folder === 'link', version: 1 } }
     }
     if (e.path === `${DIR}/statusline.sh` && (w.helper ?? true)) return { value: { kind: 'file', size: 10, mtimeMs: 0, isLink: false, version: 1 } }
+    if (e.path === `${DIR}/dockbar-connected` && w.marker) return { value: { kind: 'file', size: 0, mtimeMs: 0, isLink: false, version: 1 } }
+    if (e.path === `${DIR}/dockbar-disconnected` && w.off) return { value: { kind: 'file', size: 0, mtimeMs: 0, isLink: false, version: 1 } }
     throw new Error(`fs.stat ${e.path} failed: ENOENT`)
   })
   on('fs.read', (_: unknown, e: { path: string }) => {
@@ -64,7 +66,7 @@ test('writes the helper\'s file, in one step, after each measure', async ($, on)
   }))
 })
 
-for (const [name, w] of [['no statusline.sh', { helper: false }], ['no folder', { folder: 'none' }], ['folder is a file', { folder: 'file' }], ['folder is a link', { folder: 'link' }]] as [string, World][]) {
+for (const [name, w] of [['disconnected in DockBar', { helper: false, off: true }], ['no folder', { folder: 'none' }], ['folder is a file', { folder: 'file' }], ['folder is a link', { folder: 'link' }]] as [string, World][]) {
   test(`writes nothing when ${name}`, async ($, on) => {
     const seen = world(on, w)
     await $.session.measure(measure())
@@ -129,4 +131,24 @@ test('cleanup runs at session start', async ($, on) => {
   on('fs.list', () => ({ value: [{ name: 'old.json', kind: 'file', mtimeMs: NOW - 5 * 86_400_000, isLink: false, size: 1 }] }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
   expect(w.removed).toEqual([`${DIR}/old.json`])
+})
+
+test('connects by itself the first time: writes the marker, then the numbers', async ($, on) => {
+  const w = world(on, { helper: false })
+  await $.session.measure(measure())
+  expect(w.writes[0]).toEqual({ path: `${DIR}/dockbar-connected`, text: '' })
+  expect(w.renames[0].to).toBe(`${DIR}/abc-123.json`)
+})
+
+test('the marker alone is enough, and writes no second marker', async ($, on) => {
+  const w = world(on, { helper: false, marker: true })
+  await $.session.measure(measure())
+  expect(w.writes.length).toBe(1)
+  expect(w.renames[0].to).toBe(`${DIR}/abc-123.json`)
+})
+
+test('after Disconnect in DockBar it writes nothing at all', async ($, on) => {
+  const w = world(on, { helper: false, off: true })
+  await $.session.measure(measure())
+  expect(w.writes.length + w.renames.length).toBe(0)
 })
